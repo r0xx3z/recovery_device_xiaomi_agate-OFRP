@@ -65,6 +65,14 @@ jobs:
         cd ${{ env.DEVICE_PATH }}
         echo "COMMIT_ID=$(git rev-parse HEAD)" >> $GITHUB_ENV
 
+    - name: 🩹 Apply agate haptics patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/aw8697_haptics.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
     - name: 🛠️ Building OrangeFox
       run: |
         cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}
