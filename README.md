@@ -18,13 +18,8 @@
 | Display 		  | AMOLED, 120Hz, HDR10+, Dolby Vision, 6.67 inches, 1080 x 2400 pixels, 20:9 (~395 ppi), ~800 nits (typ) |
 
 ---
-## Sources
 
-- [Device Tree](https://github.com/Mdlove59/recovery_device_xiaomi_agate/tree/12.1)
-
----
-
-- [Support](https://t.me/mir4ndSupport/65)
+## [SUPPORT](https://t.me/mir4ndSupport/65)
 
 ---
 ## Copyright notice
