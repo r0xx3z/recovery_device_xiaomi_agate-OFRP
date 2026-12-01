@@ -1,0 +1,18 @@
+case rb_fastboot:
+    check_and_run_script("/system/bin/rebootfastboot.sh", "reboot fastboot");
+    {
+        std::string err;
+        bootloader_message boot = {};
+        strlcpy(boot.command, "boot-fastboot", sizeof(boot.command));
+
+        std::string misc = get_misc_blk_device(&err);
+        if (misc.empty())
+            misc = "/dev/block/by-name/misc";
+
+        err.clear();
+        if (write_bootloader_message_to(boot, misc, &err)) {
+            return property_set(ANDROID_RB_PROPERTY, "reboot,recovery");
+        }
+        LOGERR("Failed to set boot-fastboot BCB: %s\n", err.c_str());
+    }
+    return property_set(ANDROID_RB_PROPERTY, "reboot,fastboot");
