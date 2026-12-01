@@ -44,5 +44,8 @@ OF_WIPE_METADATA_AFTER_DATAFORMAT=1
 OF_RUN_POST_FORMAT_PROCESS=1
 OFF_FORCE_MAGISKBOOT_BOOT_PATCH_MIUI=1
 
+# No fastboot in recovery mode
+OF_NO_REBOOT_FASTBOOT := 1
+
 # Maximun permissible splash image size (in kilobytes); do "NOT" increase
 OF_SPLASH_MAX_SIZE := 130
