@@ -106,6 +106,15 @@ TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
 
+# Decrypt (stage B)
+# /data is metadata-encrypted (dm-default-key) with the key directory on
+# /metadata/vold/metadata_encryption, so TWRP must mount it through
+# fscrypt_mount_metadata_encrypted() instead of a raw f2fs mount.
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
+BOARD_USES_METADATA_PARTITION := true
+
 # Security patch level
 VENDOR_SECURITY_PATCH := 2021-08-01
 

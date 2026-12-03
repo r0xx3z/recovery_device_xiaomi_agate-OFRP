@@ -1,30 +1,26 @@
 diff --git a/twrp-functions.cpp b/twrp-functions.cpp
-index 0a8605a..047bca3 100644
+index 0a8605a..0000000 100644
 --- a/twrp-functions.cpp
 +++ b/twrp-functions.cpp
-@@ -1174,6 +1174,26 @@ int TWFunc::tw_reboot(RebootCommand command)
+@@ -1174,6 +1174,22 @@ int TWFunc::tw_reboot(RebootCommand command)
  			check_and_run_script("/system/bin/rebootedl.sh", "reboot edl");
  			return property_set(ANDROID_RB_PROPERTY, "reboot,edl");
  		case rb_fastboot:
 +			check_and_run_script("/system/bin/rebootfastboot.sh", "reboot fastboot");
 +			{
 +				std::string err;
++				bootloader_message boot = {};
++				strlcpy(boot.command, "boot-fastboot", sizeof(boot.command));
++
 +				std::string misc = get_misc_blk_device(&err);
 +				if (misc.empty())
 +					misc = "/dev/block/by-name/misc";
 +
-+				bootloader_message boot = {};
-+				strlcpy(boot.command, "boot-recovery", sizeof(boot.command));
-+				// Also put the request in the recovery field: recovery_main turns it into
-+				// --fastboot even if the bootloader rewrites the command field.
-+				strlcpy(boot.recovery, "recovery\n--fastboot\n", sizeof(boot.recovery));
-+
 +				err.clear();
 +				if (write_bootloader_message_to(boot, misc, &err)) {
-+					LOGINFO("Fastbootd: BCB written to %s; rebooting to recovery\n", misc.c_str());
 +					return property_set(ANDROID_RB_PROPERTY, "reboot,recovery");
 +				}
-+				LOGERR("Fastbootd: failed to write BCB to %s: %s\n", misc.c_str(), err.c_str());
++				LOGERR("Failed to set boot-fastboot BCB: %s\n", err.c_str());
 +			}
  			return property_set(ANDROID_RB_PROPERTY, "reboot,fastboot");
  		default:

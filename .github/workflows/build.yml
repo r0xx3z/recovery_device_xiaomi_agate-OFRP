@@ -81,6 +81,22 @@ jobs:
        git apply --check "$PATCH"
        git apply "$PATCH"
 
+    - name: 🩹 Apply vold metadata no-checkpoint patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/vold_metadata_no_checkpoint.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply vold fscrypt keyring patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/vold_fscrypt_keyring.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
     - name: 🛠️ Building OrangeFox
       run: |
         cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}
