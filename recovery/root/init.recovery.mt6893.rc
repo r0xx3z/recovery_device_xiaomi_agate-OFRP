@@ -1,5 +1,5 @@
 import /init.recovery.project.rc
-import /init.recovery.usb.rc
+# /init.recovery.usb.rc is already imported by the generic etc/init.rc
 import /init.recovery.microtrust.rc
 
 on init

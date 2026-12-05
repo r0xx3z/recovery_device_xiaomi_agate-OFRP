@@ -1,13 +1,13 @@
-/system                         erofs       system                                                 flags=display=system;logical;slotselect
-/system                         ext4        system                                                 flags=display=system;logical;slotselect
-/vendor                         erofs       vendor                                                 flags=display=vendor;logical;slotselect
-/vendor                         ext4        vendor                                                 flags=display=vendor;logical;slotselect
-/product                        erofs       product                                                flags=display=product;logical;slotselect
-/product                        ext4        product                                                flags=display=product;logical;slotselect
-/mi_ext                         erofs       mi_ext                                                 flags=display=mi_ext;logical;slotselect
-/mi_ext                         ext4        mi_ext                                                 flags=display=mi_ext;logical;slotselect
-/system_ext                     erofs       system_ext                                             flags=display=system_ext;logical;slotselect
-/system_ext                     ext4        system_ext                                             flags=display=system_ext;logical;slotselect
+system                          /system     erofs   ro   display=system,logical,slotselect
+system                          /system     ext4    ro   display=system,logical,slotselect
+vendor                          /vendor     erofs   ro   display=vendor,logical,slotselect
+vendor                          /vendor     ext4    ro   display=vendor,logical,slotselect
+product                         /product    erofs   ro   display=product,logical,slotselect
+product                         /product    ext4    ro   display=product,logical,slotselect
+mi_ext                          /mi_ext     erofs   ro   display=mi_ext,logical,slotselect
+mi_ext                          /mi_ext     ext4    ro   display=mi_ext,logical,slotselect
+system_ext                      /system_ext erofs   ro   display=system_ext,logical,slotselect
+system_ext                      /system_ext ext4    ro   display=system_ext,logical,slotselect
 /metadata                       ext4        /dev/block/by-name/metadata                            flags=display=metadata
 /data                           f2fs        /dev/block/by-name/userdata                            flags=display=data
 /cache                          ext4        /dev/block/by-name/rescue                              flags=display=cache

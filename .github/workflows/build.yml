@@ -65,6 +65,14 @@ jobs:
         cd ${{ env.DEVICE_PATH }}
         echo "COMMIT_ID=$(git rev-parse HEAD)" >> $GITHUB_ENV
 
+    - name: 🖼️ Set maintainer avatar
+      run: |
+        THEME="${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery/gui/theme/portrait_hdpi/images/Default/About"
+        AVATAR="${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/prebuilt/maintainer/maintainer.png"
+        test -f "$AVATAR"
+        cp -f "$AVATAR" "$THEME/maintainer.png"
+        ls -l "$THEME/maintainer.png"
+
     - name: 🩹 Apply fastbootd patch
       run: |
         cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
@@ -77,6 +85,22 @@ jobs:
       working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
       run: |
        PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/aw8697_haptics.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply USB stability patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_usb_stability.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply MTP no-churn patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_mtp_no_churn.patch"
        test -f "$PATCH"
        git apply --check "$PATCH"
        git apply "$PATCH"
