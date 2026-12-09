@@ -1,0 +1,194 @@
+diff --git a/gui/action.cpp b/gui/action.cpp
+index 293dd16..55e36ef 100644
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -2162,24 +2162,48 @@ int GUIAction::adbsideload(std::string arg __unused)
+ 
+ int GUIAction::adbsideloadcancel(std::string arg __unused)
+ {
+-	struct stat st;
+ 	DataManager::SetValue("tw_has_cancel", 0); // Remove cancel button from gui
+ 	gui_msg("cancel_sideload=Cancelling ADB sideload...");
+ 	LOGINFO("Signaling child sideload process to exit.\n");
+-	// Calling stat() on this magic filename signals the minadbd
+-	// subprocess to shut down.
+-	stat(FUSE_SIDELOAD_HOST_EXIT_PATHNAME, &st);
++
++	// Resolve the child FIRST. The old code called
++	// stat(FUSE_SIDELOAD_HOST_EXIT_PATHNAME) here, to ask the FUSE server
++	// (which runs inside minadbd) to exit. That FUSE request loop is single
++	// threaded: if minadbd is blocked in a read() on a stalled adb stream it
++	// never services the LOOKUP/GETATTR, so stat() blocks this UI thread
++	// forever and the kill() below is never reached. The recovery then stays
++	// frozen on "Cancelling..." until a forced reboot. Kill the child directly
++	// instead: the kernel aborts the FUSE connection when minadbd dies.
+ 	sideload_child_pid = GetMiniAdbdPid();
+ 	if (!sideload_child_pid) {
+ 		LOGERR("Unable to get child ID\n");
++		DataManager::SetValue("tw_page_done", "1"); // For OpenRecoveryScript support
+ 		return 0;
+ 	}
+-	::sleep(1);
++
+ 	LOGINFO("Killing child sideload process.\n");
+ 	kill(sideload_child_pid, SIGTERM);
+-	int status;
+-	LOGINFO("Waiting for child sideload process to exit.\n");
+-	waitpid(sideload_child_pid, &status, 0);
++	// minadbd only ignores SIGPIPE, but a process wedged in an uninterruptible
++	// read may never run the default SIGTERM handler; SIGKILL guarantees it
++	// goes away so the FUSE connection is aborted and the action thread (which
++	// is blocked in the install handler) can make progress.
++	kill(sideload_child_pid, SIGKILL);
++
++	// Deliberately do not touch the /sideload FUSE path from the UI thread.
++	// Once minadbd is dead, pending operations on the aborted mount return
++	// ENOTCONN immediately instead of hanging.
++	//
++	// Reap the child with a bounded, non-blocking loop. The action thread also
++	// wait()s for it, so never block the UI thread here: waitpid() returns
++	// ECHILD if the action thread got there first, and after the timeout we
++	// simply let the action thread finish the cleanup.
++	int status = 0;
++	for (int i = 0; i < 30; ++i) {
++		pid_t ret = waitpid(sideload_child_pid, &status, WNOHANG);
++		if (ret != 0)
++			break; // reaped here, or already reaped by the action thread (ECHILD)
++		usleep(100000);
++	}
+ 	sideload_child_pid = 0;
+ 	DataManager::SetValue("tw_page_done", "1"); // For OpenRecoveryScript support
+ 	return 0;
+diff --git a/recovery_main.cpp b/recovery_main.cpp
+index 80cba61..8d8f161 100644
+--- a/recovery_main.cpp
++++ b/recovery_main.cpp
+@@ -189,7 +189,22 @@ static std::string load_locale_from_cache() {
+ // Sets the usb config to 'state'.
+ static bool SetUsbConfig(const std::string& state) {
+   android::base::SetProperty("sys.usb.config", state);
+-  return android::base::WaitForProperty("sys.usb.state", state);
++  // Bounded wait: a dependent property (e.g. sys.usb.ffs.ready) may never be
++  // set, and WaitForProperty() would then block the recovery forever.
++  constexpr int kUsbConfigTimeoutSec = 10;
++  for (int i = 0; i < kUsbConfigTimeoutSec * 4; ++i) {
++    std::string current = android::base::GetProperty("sys.usb.state", "");
++    if (current == state) {
++      return true;
++    }
++    if (state == "none" && (current.empty() || current == "disconnected")) {
++      return true;
++    }
++    usleep(250000);
++  }
++  LOG(ERROR) << "Timed out waiting for sys.usb.state=" << state
++             << " (current=" << android::base::GetProperty("sys.usb.state", "") << ")";
++  return false;
+ }
+ 
+ static void ListenRecoverySocket(RecoveryUI* ui, std::atomic<Device::BuiltinAction>& action) {
+diff --git a/twrpinstall/adb_install.cpp b/twrpinstall/adb_install.cpp
+index d9a517f..45c5891 100644
+--- a/twrpinstall/adb_install.cpp
++++ b/twrpinstall/adb_install.cpp
+@@ -24,6 +24,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/epoll.h>
++#include <sys/mount.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+@@ -66,7 +67,25 @@ pid_t GetMiniAdbdPid() {
+ 
+ static bool SetUsbConfig(const std::string& state) {
+   android::base::SetProperty("sys.usb.config", state);
+-  return android::base::WaitForProperty("sys.usb.state", state);
++  // Poll with a timeout instead of WaitForProperty() (which never returns if
++  // the request cannot be satisfied). The recovery USB init may keep
++  // sys.usb.state at the old value when a dependent property (sys.usb.ffs.*)
++  // never changes, and that would freeze the GUI on this thread forever.
++  constexpr int kUsbConfigTimeoutSec = 10;
++  for (int i = 0; i < kUsbConfigTimeoutSec * 4; ++i) {
++    std::string current = android::base::GetProperty("sys.usb.state", "");
++    if (current == state) {
++      return true;
++    }
++    // "none" can also be reported as an empty or "disconnected" state.
++    if (state == "none" && (current.empty() || current == "disconnected")) {
++      return true;
++    }
++    usleep(250000);
++  }
++  LOG(ERROR) << "Timed out waiting for sys.usb.state=" << state
++             << " (current=" << android::base::GetProperty("sys.usb.state", "") << ")";
++  return false;
+ }
+ 
+ // Parses the minadbd command in |message|; returns MinadbdCommand::kError upon errors.
+@@ -317,6 +336,12 @@ static void CreateMinadbdServiceAndExecuteCommands(
+   // the usb state to be updated, which depends on sys.usb.ffs.ready=1 set in the adb daemon.
+   if (!SetUsbConfig("sideload")) {
+     LOG(ERROR) << "Failed to set usb config to sideload";
++    // Do not leave an orphaned minadbd child behind (it would keep the ffs
++    // endpoints busy) and do not wait for the listener thread that was never
++    // started.
++    kill(child, SIGKILL);
++    waitpid(child, nullptr, 0);
++    child = 0;
+     return;
+   }
+ 
+@@ -326,9 +351,11 @@ static void CreateMinadbdServiceAndExecuteCommands(
+     listener_thread.join();
+   }
+ 
+-  int status;
+-  waitpid(child, &status, 0);
+-  if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
++  int status = 0;
++  // adbsideloadcancel() may have killed and reaped the child already; in that
++  // case waitpid() returns -1 (ECHILD) and |status| must not be inspected.
++  pid_t waited = waitpid(child, &status, 0);
++  if (waited == child && (!WIFEXITED(status) || WEXITSTATUS(status) != 0)) {
+     if (WEXITSTATUS(status) == MinadbdErrorCode::kMinadbdAdbVersionError) {
+       LOG(ERROR) << "\nYou need adb 1.0.32 or newer to sideload\nto this device.\n";
+     } else if (!WIFSIGNALED(status)) {
+@@ -336,6 +363,11 @@ static void CreateMinadbdServiceAndExecuteCommands(
+     }
+   }
+ 
++  // When the sideload is cancelled, minadbd is killed and therefore cannot
++  // unmount the FUSE filesystem itself. Lazily detach any leftover mount so a
++  // later sideload can mount /sideload again (MNT_DETACH never blocks).
++  umount2(FUSE_SIDELOAD_HOST_MOUNTPOINT, MNT_DETACH);
++
+   signal(SIGPIPE, SIG_DFL);
+ }
+ 
+@@ -343,6 +375,13 @@ static void CreateMinadbdServiceAndExecuteCommands(
+ 
+   // Save the usb state to restore after the sideload operation.
+   std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
++  // MTP is torn down while sideload runs (sys.usb.ffs.mtp.ready=0 and the MTP
++  // responder is killed), so restoring "mtp,adb" here can never complete: the
++  // mtp,adb trigger waits for sys.usb.ffs.mtp.ready=1. Fall back to plain adb
++  // now; adbsideload() re-enables MTP through Toggle_MTP() once we return.
++  if (usb_state == "mtp,adb" || usb_state == "mtp") {
++    usb_state = "adb";
++  }
+   // Clean up state and stop adbd.
+   if (usb_state != "none" && !SetUsbConfig("none")) {
+     LOG(ERROR) << "Failed to clear USB config";
+@@ -375,7 +414,10 @@ static void CreateMinadbdServiceAndExecuteCommands(
+ 
+   if (usb_state != "none") {
+     if (!SetUsbConfig(usb_state)) {
+-      LOG(ERROR) << "Failed to set USB config to " << usb_state;
++      LOG(ERROR) << "Failed to set USB config to " << usb_state << ", falling back to adb";
++      if (usb_state != "adb") {
++        SetUsbConfig("adb");
++      }
+     }
+   }
+ 

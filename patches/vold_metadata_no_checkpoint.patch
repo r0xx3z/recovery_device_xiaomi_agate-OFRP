@@ -1,0 +1,17 @@
+diff --git a/MetadataCrypt.cpp b/MetadataCrypt.cpp
+--- a/MetadataCrypt.cpp
++++ b/MetadataCrypt.cpp
+@@ -88,6 +88,10 @@
+         return false;
+     }
++    // Recovery has no working boot control HAL: cp_needsCheckpoint() calls
++    // IBootControl::getService(), which waits forever (the HAL cannot initialise
++    // without a valid fs_mgr-format fstab). Checkpoints are not used when
++    // decrypting /data in recovery.
+     auto mount_rc = fs_mgr_do_mount(&fstab_default, const_cast<char*>(mount_point),
+                                     const_cast<char*>(blk_device), nullptr,
+-                                    android::vold::cp_needsCheckpoint(), true);
++                                    0, true);
+     if (setexeccon(nullptr)) {
+         PLOG(ERROR) << "Failed to clear setexeccon";
+         return false;

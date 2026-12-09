@@ -30,12 +30,14 @@ service teei_daemon /vendor/bin/teei_daemon \
     disabled
     seclabel u:r:recovery:s0
 
+# NOTE: no "interface" lines here on purpose. With them hwservicemanager can
+# start keymaster as a lazy HAL as soon as keystore2 asks for it, i.e. BEFORE
+# prepdecrypt-agate pins the ROM version and patch level. Without them keymaster
+# only starts when prepdecrypt-agate is done (on property:sys.prepdecrypt.agate.done=1).
 service vendor.keymaster-4-1-beanpod /vendor/bin/hw/android.hardware.keymaster@4.1-service.beanpod
-    interface android.hardware.keymaster@4.0::IKeymasterDevice default
-    interface android.hardware.keymaster@4.1::IKeymasterDevice default
-    class early_hal
     user system
     group system drmrpc
+    oneshot
     disabled
     seclabel u:r:recovery:s0
 
@@ -95,8 +97,28 @@ on fs
     mkdir /data/vendor/thh/tee_log 0755 system system
     mkdir /data/vendor/key_provisioning 0771 system system
 
+    # Make sure the execute bit survived, even if the ramdisk did not keep it
+    chmod 0755 /system/bin/prepdecrypt-agate.sh
     start teei_daemon
 
-on boot
+service prepdecrypt-agate /system/bin/sh /system/bin/prepdecrypt-agate.sh
+    oneshot
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+# keymaster MUST start after prepdecrypt-agate: on init the HAL takes the "current"
+# patch level from ro.build.version.security_patch and ro.vendor.build.security_patch,
+# and the keyblob in /metadata was created with the ROM's values.
+on property:hwservicemanager.ready=true
+    start prepdecrypt-agate
+
+on property:sys.prepdecrypt.agate.done=1
     start vendor.keymaster-4-1-beanpod
+
+on boot
+    # Safety net in case hwservicemanager.ready never fires: if the script
+    # already ran, it exits right away.
+    start prepdecrypt-agate
     start vendor.gatekeeper-1-0

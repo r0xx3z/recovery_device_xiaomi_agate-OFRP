@@ -65,10 +65,102 @@ jobs:
         cd ${{ env.DEVICE_PATH }}
         echo "COMMIT_ID=$(git rev-parse HEAD)" >> $GITHUB_ENV
 
+    - name: 🖼️ Set maintainer avatar
+      run: |
+        THEME="${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery/gui/theme/portrait_hdpi/images/Default/About"
+        AVATAR="${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/prebuilt/maintainer/maintainer.png"
+        test -f "$AVATAR"
+        cp -f "$AVATAR" "$THEME/maintainer.png"
+        ls -l "$THEME/maintainer.png"
+
+    - name: Strip unsupported dotfiles from recovery root
+      run: |
+        ROOT="${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/recovery/root"
+        if [ -d "$ROOT" ]; then
+          # mkbootfs intentionally skips dotfiles, but OrangeFox generates
+          # ramdisk-files.txt and ramdisk-files.sha256sum from the same tree
+          # with find, which does list them. That mismatch makes "Flash current
+          # OrangeFox" fail with "cpio: ...: No such file or directory" and
+          # breaks the ramdisk checksum, so remove them from the build tree.
+          find "$ROOT" -type f -name '.*' -print -delete
+        fi
+
+    - name: 🩹 Apply fastbootd patch
+      run: |
+        cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+        PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/fastbootd_bcb.patch"
+        test -f "$PATCH"
+        git apply --check "$PATCH"
+        git apply "$PATCH"
+
     - name: 🩹 Apply agate haptics patch
       working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
       run: |
        PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/aw8697_haptics.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply USB stability patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_usb_stability.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply MTP no-churn patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_mtp_no_churn.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply vold metadata no-checkpoint patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/vold_metadata_no_checkpoint.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply vold fscrypt keyring patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/vold_fscrypt_keyring.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply no-password hang patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/no_password_hang.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply sideload no-hang patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/sideload_no_hang.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply boot HAL autostart patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/boot_hal_autostart.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
+    - name: 🩹 Apply A/B reflash patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/ab_reflash_recovery_as_boot.patch"
        test -f "$PATCH"
        git apply --check "$PATCH"
        git apply "$PATCH"

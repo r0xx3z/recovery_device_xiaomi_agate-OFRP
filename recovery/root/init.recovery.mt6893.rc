@@ -1,5 +1,5 @@
 import /init.recovery.project.rc
-import /init.recovery.usb.rc
+# /init.recovery.usb.rc is already imported by the generic etc/init.rc
 import /init.recovery.microtrust.rc
 
 on init
@@ -29,7 +29,11 @@ on post-fs
     symlink /dev/block/platform/bootdevice/by-name/preloader_a /dev/block/by-name/preloader_ufs_a
     symlink /dev/block/platform/bootdevice/by-name/preloader_b /dev/block/by-name/preloader_ufs_b
 
-    exec u:r:update_engine:s0 root root -- /system/bin/mtk_plpath_utils
+    # Runs mtk_plpath_utils to create /dev/block/mapper/pl_a|pl_b (preloader_raw_*)
+    # so update_engine can open preloader_raw_b during AOSP OTA/ROM installs.
+    # Use recovery secontext (not update_engine): the binary lives on rootfs and
+    # update_engine domain is denied entrypoint on it in this recovery SELinux policy.
+    exec u:r:recovery:s0 root root -- /system/bin/mtk_plpath_utils
 
     symlink /dev/block/mapper/pl_a /dev/block/by-name/preloader_raw_a
     symlink /dev/block/mapper/pl_b /dev/block/by-name/preloader_raw_b

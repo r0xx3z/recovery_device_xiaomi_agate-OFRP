@@ -1,0 +1,22 @@
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index b52a7d4..2599798 100644
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -3162,8 +3162,16 @@ void TWPartitionManager::Add_All_MTP_Storage(void) {
+ 
+ bool TWPartitionManager::Disable_MTP(void) {
+ 	char old_value[PROPERTY_VALUE_MAX];
+-	property_set("sys.usb.ffs.mtp.ready", "0");
+ 	property_get("sys.usb.config", old_value, "");
++#ifdef TW_HAS_MTP
++	if (!mtppid && strstr(old_value, "mtp") == NULL) {
++		// MTP is not active: leave sys.usb.config alone so the USB link is not
++		// re-enumerated (Toggle_MTP(false) calls Disable_MTP unconditionally).
++		DataManager::SetValue("tw_mtp_enabled", 0);
++		return true;
++	}
++#endif
++	property_set("sys.usb.ffs.mtp.ready", "0");
+ 	if (strcmp(old_value, "adb") != 0) {
+ 		char vendor[PROPERTY_VALUE_MAX];
+ 		char product[PROPERTY_VALUE_MAX];
