@@ -1,0 +1,105 @@
+diff --git a/Decrypt.cpp b/Decrypt.cpp
+index d9f034b..c906284 100755
+--- a/Decrypt.cpp
++++ b/Decrypt.cpp
+@@ -400,6 +400,7 @@ namespace keystore {
+ #define SYNTHETIC_PASSWORD_VERSION_V1 1
+ #define SYNTHETIC_PASSWORD_VERSION_V2 2
+ #define SYNTHETIC_PASSWORD_VERSION_V3 3
++#define SYNTHETIC_PASSWORD_VERSION_V4 4
+ #define SYNTHETIC_PASSWORD_PASSWORD_BASED 0
+ #define SYNTHETIC_PASSWORD_KEY_PREFIX "USRSKEY_synthetic_password_"
+ #define USR_PRIVATE_KEY_PREFIX "USRPKEY_synthetic_password_"
+@@ -452,7 +453,7 @@ namespace keystore {
+ 			return disk_decryption_secret_key;
+ 		unsigned char* byteptr = (unsigned char*)spblob_data.data();
+ 		if (*byteptr != SYNTHETIC_PASSWORD_VERSION_V2 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V1
+-				&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3) {
++				&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V4) {
+ 			printf("Unsupported synthetic password version %i\n", *byteptr);
+ 			return disk_decryption_secret_key;
+ 		}
+@@ -464,8 +465,9 @@ namespace keystore {
+ 		}
+ 		byteptr++; // Now we're pointing to the blob data itself
+ 		if (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V2
+-				|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {
+-			printf("spblob v2 / v3\n");
++				|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3
++				|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {
++			printf("spblob v2 / v3 / v4\n");
+ 			/* Version 2 / 3 of the spblob is basically the same as version 1, but the order of getting the intermediate key and disk decryption key have been flip-flopped
+ 			* as seen in https://android.googlesource.com/platform/frameworks/base/+/5025791ac6d1538224e19189397de8d71dcb1a12
+ 			*/
+@@ -577,6 +579,11 @@ namespace keystore {
+ 			if (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {
+ 				// V3 uses SP800 instead of SHA512
+ 				disk_decryption_secret_key = PersonalizedHashSP800(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);
++			} else if (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {
++				// V4 keeps the same SP800-108 construction, but keys the HMAC
++				// with SHA-512. Android still asks for 256 bits, so only the
++				// first half of the 64-byte PRF output is used.
++				disk_decryption_secret_key = PersonalizedHashSP800SHA512(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);
+ 			} else {
+ 				disk_decryption_secret_key = PersonalizedHash(PERSONALIZATION_FBE_KEY, (const char*)secret_key, secret_key_real_size);
+ 			}
+diff --git a/HashPassword.cpp b/HashPassword.cpp
+index 07ecb1f..6e9c88b 100644
+--- a/HashPassword.cpp
++++ b/HashPassword.cpp
+@@ -111,6 +111,43 @@ std::string PersonalizedHashSP800(const char* label, const char* context, const
+ 	return ret;
+ }
+ 
++/*
++ * Version 4 synthetic passwords keep the SP800-108 counter-mode KDF used by
++ * version 3, but key the HMAC with SHA-512. Android still requests 256 bits,
++ * so only the first 32 bytes of the 64-byte PRF output are used. Like the v3
++ * helper above, the result is lower-case hex because that is what vold hands
++ * to fscrypt.
++ */
++std::string PersonalizedHashSP800SHA512(const char* label, const char* context, const char* key, const size_t key_size) {
++	HMAC_CTX ctx;
++	HMAC_CTX_init(&ctx);
++	HMAC_Init_ex(&ctx, key, key_size, EVP_sha512(), NULL);
++	unsigned int counter = 1;
++	endianswap(&counter);
++	HMAC_Update(&ctx, (const unsigned char*)&counter, 4);
++	HMAC_Update(&ctx, (const unsigned char*)label, strlen(label));
++	const unsigned char divider = 0;
++	HMAC_Update(&ctx, &divider, 1);
++	HMAC_Update(&ctx, (const unsigned char*)context, strlen(context));
++	unsigned int contextDisambiguation = strlen(context) * 8;
++	endianswap(&contextDisambiguation);
++	HMAC_Update(&ctx, (const unsigned char*)&contextDisambiguation, 4);
++	unsigned int finalValue = 256;
++	endianswap(&finalValue);
++	HMAC_Update(&ctx, (const unsigned char*)&finalValue, 4);
++
++	unsigned char output[SHA512_DIGEST_LENGTH];
++	unsigned int out_size = 0;
++	HMAC_Final(&ctx, output, &out_size);
++
++	int index = 0;
++	char hex_hash[65];
++	for(index = 0; index < 32; index++)
++		sprintf(hex_hash + (index * 2), "%02x", output[index]);
++	hex_hash[64] = 0;
++	return hex_hash;
++}
++
+ std::string HashPassword(const std::string& Password) {
+ 	const char* prefix = FBE_PERSONALIZATION;
+ 	return PersonalizedHash(prefix, Password);
+diff --git a/HashPassword.h b/HashPassword.h
+index 73880b1..e339ae9 100644
+--- a/HashPassword.h
++++ b/HashPassword.h
+@@ -33,6 +33,7 @@ void* PersonalizedHashBinary(const char* prefix, const char* key, const size_t k
+ std::string PersonalizedHash(const char* prefix, const char* key, const size_t key_size);
+ std::string PersonalizedHash(const char* prefix, const std::string& Password);
+ std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size);
++std::string PersonalizedHashSP800SHA512(const char* label, const char* context, const char* key, const size_t key_size);
+ std::string HashPassword(const std::string& Password);
+ 
+ template <class T>

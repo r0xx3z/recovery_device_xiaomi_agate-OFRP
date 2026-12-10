@@ -133,6 +133,14 @@ jobs:
        git apply --check "$PATCH"
        git apply "$PATCH"
 
+    - name: Apply vold synthetic password v4 patch
+      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
+      run: |
+       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/vold_sp_v4.patch"
+       test -f "$PATCH"
+       git apply --check "$PATCH"
+       git apply "$PATCH"
+
     - name: 🩹 Apply no-password hang patch
       working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
       run: |
