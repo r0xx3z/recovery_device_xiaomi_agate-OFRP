@@ -45,33 +45,39 @@ static void initialized_options(struct tool_options *options)
  * @return int return OK on success write.
  */
 int ioctrl_w_attr(const char path[], uint8_t idn, uint8_t index, uint8_t selector, uint32_t value){
-    
     struct tool_options options;
- 	initialized_options(&options);
-	
+    int result = ERROR;
+
+    if (path == NULL || path[0] == '\0' || strlen(path) >= sizeof(options.path)) {
+        print_error("Invalid or oversized device path");
+        return ERROR;
+    }
+
+    initialized_options(&options);
     options.config_type_inx = ATTR_TYPE;
-	options.opr = WRITE; // write
+    options.opr = WRITE;
 
-	// TODO: check reseult
-	// alloc buffer
-	options.data = (uint32_t *)calloc(1, sizeof(uint32_t));
+    options.data = calloc(1, sizeof(uint32_t));
+    if (options.data == NULL) {
+        print_error("Cannot allocate attribute value");
+        return ERROR;
+    }
 
-	// verify_write(&options);
-	
-	options.idn = idn;
-	options.index = index;
-	options.selector = selector;
-	strcpy(options.path, path);// TODO: check copy error
-	*((uint32_t *)options.data) = value;
-		
-	verify_arg_and_set_default(&options);
-	
-	if (do_attributes(&options)){
-		print_error("attribute write failed");
-		return ERROR;
-	}
+    options.idn = idn;
+    options.index = index;
+    options.selector = selector;
+    memcpy(options.path, path, strlen(path) + 1);
+    *((uint32_t *)options.data) = value;
 
-	return OK;
+    if (verify_arg_and_set_default(&options) == OK &&
+        do_attributes(&options) == OK) {
+        result = OK;
+    } else {
+        print_error("attribute write failed");
+    }
+
+    free(options.data);
+    return result;
 }
 
 
