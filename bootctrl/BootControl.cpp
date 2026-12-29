@@ -65,7 +65,9 @@ Return<void> BootControl::clearAvbbctlFlag() {
   if (boot_ctrl.crc32_le == computed_crc32 &&  boot_ctrl.reserved1[0] == 1) {
     boot_ctrl.reserved1[0] = 0;
     LOG(INFO) << "Clear avb boot control convert flag";
-    UpdateAndSaveBootloaderControl(device, &boot_ctrl);
+    if (!UpdateAndSaveBootloaderControl(device, &boot_ctrl)) {
+      LOG(ERROR) << "Failed to save bootloader control block after clearing AVB flag";
+    }
   }
   return Void();
 }
@@ -86,12 +88,19 @@ Return<void> BootControl::markBootSuccessful(markBootSuccessful_cb _hidl_cb) {
 
 Return<void> BootControl::setActiveBootSlot(uint32_t slot, setActiveBootSlot_cb _hidl_cb) {
     struct CommandResult cr;
-    if (impl_.SetActiveBootSlot(slot) && implext_.SetBootRegionSlot(slot)) {
+    if (!impl_.SetActiveBootSlot(slot)) {
+        LOG(ERROR) << "Failed to update boot control metadata for slot " << slot;
+        cr.success = false;
+        cr.errMsg = "Failed to update boot slot metadata";
+    } else if (!implext_.SetBootRegionSlot(slot)) {
+        // The boot slot metadata has already changed. Do not hide a boot-region
+        // failure: callers must not report this slot switch as successful.
+        LOG(ERROR) << "Failed to update MediaTek boot region for slot " << slot;
+        cr.success = false;
+        cr.errMsg = "Failed to update boot region";
+    } else {
         cr.success = true;
         cr.errMsg = "Success";
-    } else {
-        cr.success = false;
-        cr.errMsg = "Operation failed";
     }
     _hidl_cb(cr);
     return Void();
@@ -156,7 +165,7 @@ IBootControl* HIDL_FETCH_IBootControl(const char* /* hal */) {
 }
 
 }  // namespace implementation
-}  // namespace V1_1
+}  // namespace V1_2
 }  // namespace boot
 }  // namespace hardware
 }  // namespace android

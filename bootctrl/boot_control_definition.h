@@ -35,6 +35,11 @@
  * The update_channel field is used to store the Omaha update channel
  * if update_engine is compiled with Omaha support.
  */
+#include <cstdint>
+#include <string>
+
+#include <bootloader_message/bootloader_message.h>
+
 struct bootloader_message_ab {
     struct bootloader_message message;
     char slot_suffix[32];

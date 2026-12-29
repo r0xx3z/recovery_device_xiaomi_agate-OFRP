@@ -1,8 +1,10 @@
 #include <errno.h>
+#include <stdint.h>
 #include <fcntl.h>
 #include <string.h>
 #include <string>
 #include <android-base/logging.h>
+#include <unistd.h>
 
 #if !defined(ARCH_X86)
 #include "mmc-mtk-ioctl.h"
@@ -30,8 +32,8 @@ static bool mmc_read_extcsd(int fd, uint8_t *ext_csd)
   mmc_ioctl_cmd.flags = MMC_CMD_ADTC | MMC_RSP_R1;
   mmc_ioc_cmd_set_data(mmc_ioctl_cmd, ext_csd);
 
-  if (ioctl(fd, MMC_IOC_CMD, &mmc_ioctl_cmd)) {
-    LOG(ERROR) << "ioctl error, mmc_read_extcsd fail";
+  if (ioctl(fd, MMC_IOC_CMD, &mmc_ioctl_cmd) < 0) {
+    PLOG(ERROR) << "MMC read EXT_CSD ioctl failed";
     return false;
   }
   return true;
@@ -53,8 +55,8 @@ static bool mmc_switch_bootpart(int fd, uint8_t *ext_csd, uint8_t bootpart)
   mmc_ioctl_cmd.flags = MMC_CMD_AC | MMC_RSP_R1B;
   mmc_ioc_cmd_set_data(mmc_ioctl_cmd, ext_csd);
 
-  if (ioctl(fd, MMC_IOC_CMD, &mmc_ioctl_cmd)) {
-    LOG(ERROR) << "ioctl error, mmc_switch_bootpart fail";
+  if (ioctl(fd, MMC_IOC_CMD, &mmc_ioctl_cmd) < 0) {
+    PLOG(ERROR) << "MMC switch boot partition ioctl failed";
     return false;
   }
   return true;
@@ -64,45 +66,38 @@ static bool emmc_set_active_boot_part(int bootpart)
 {
   uint8_t ext_csd[512];
   uint8_t cur_bootpart;
-  int ret = true;
-
-  int fd= open("/dev/block/mmcblk0", O_RDWR);
+  int fd = open("/dev/block/mmcblk0", O_RDWR);
   if (fd < 0) {
-     LOG(ERROR) << "open /dev/block/mmcblk0 fail";
+     PLOG(ERROR) << "Failed to open /dev/block/mmcblk0";
      return false;
   }
   if (!mmc_read_extcsd(fd, ext_csd)) {
-    LOG(ERROR) << "Could not read EXT_CSD";
     close(fd);
-    ret = false;
-  } else {
-    /* check current boot part */
-    cur_bootpart = (ext_csd[EXT_CSD_PART_CONFIG] >> 3) & 0x7;
-    if (cur_bootpart != bootpart) {
-      if (!mmc_switch_bootpart(fd, ext_csd, bootpart)) {
-        LOG(ERROR) << "Could not switch boot part";
-        ret = false;
-      }
-    }
-    close(fd);
+    return false;
   }
-  return ret;
+
+  // Preserve the non-boot partition selection bits in PART_CONFIG.
+  cur_bootpart = (ext_csd[EXT_CSD_PART_CONFIG] >> 3) & 0x7;
+  bool success = cur_bootpart == bootpart || mmc_switch_bootpart(fd, ext_csd, bootpart);
+  close(fd);
+  return success;
 }
 
 static bool ufs_set_active_boot_part(int boot)
 {
     struct ufs_ioctl_query_data idata;
     unsigned char buf[1];
-    int fd, ret = true;
+    int fd;
 
     fd = open("/dev/block/sdc", O_RDWR);
     if (fd < 0) {
-        printf("%s: open device failed, err: %d\n", __func__, fd);
+        PLOG(ERROR) << "Failed to open UFS device /dev/block/sdc";
         return false;
     }
 
     buf[0] = boot;           /* 1: BootLU A, 2: BootLU B */
 
+    memset(&idata, 0, sizeof(idata));
     idata.opcode = UPIU_QUERY_OPCODE_WRITE_ATTR;
     idata.idn = QUERY_ATTR_IDN_BOOT_LUN_EN;
     idata.idx = 0;
@@ -110,35 +105,41 @@ static bool ufs_set_active_boot_part(int boot)
     idata.buf_byte = 1;
 
     if (ioctl(fd, UFS_IOCTL_QUERY, &idata) < 0) {
-      LOG(ERROR) << "ufs_set boot_part old fail";
-      ret = ioctrl_w_attr("/dev/ufs-bsg0", QUERY_ATTR_IDN_BOOT_LUN_EN, 0, 0, boot);
+      PLOG(WARNING) << "UFS query ioctl failed; trying the BSG fallback";
+      if (ioctrl_w_attr("/dev/ufs-bsg0", QUERY_ATTR_IDN_BOOT_LUN_EN, 0, 0, boot) != 0) {
+        LOG(ERROR) << "Failed to set UFS boot LUN through BSG";
+        close(fd);
+        return false;
+      }
     }
 
     close(fd);
-    return ret;
+    return true;
 }
 
 bool BootControlExt::SetBootRegionSlot(unsigned int slot) {
   int boot_part = 0;
 
 
-  LOG(ERROR) << "setActiveBootSlot SetBootRegionSlot " << slot;
+  LOG(INFO) << "Setting MediaTek boot region for slot " << slot;
   /* slot 0 is A , slot 1 is B */
   if (slot >= 2) {
     LOG(ERROR) << "Wrong Slot value " << slot;
-    return 0;
+    return false;
   }
 
-  if(slot)
+  if (slot)
     boot_part = 2;
   else
     boot_part = 1;
 
-  if (!ufs_set_active_boot_part(boot_part))
-    if (!emmc_set_active_boot_part(boot_part))
-      return false;
+  if (ufs_set_active_boot_part(boot_part)) {
+    return true;
+  }
 
-  return true;
+  // On eMMC devices the UFS path is expected to fail and the eMMC ioctl is
+  // used instead. Keep this fallback for the shared MediaTek implementation.
+  return emmc_set_active_boot_part(boot_part);
 }
 #else
 bool BootControlExt::SetBootRegionSlot(unsigned int slot) {
