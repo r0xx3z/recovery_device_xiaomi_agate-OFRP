@@ -85,22 +85,6 @@ jobs:
           find "$ROOT" -type f -name '.*' -print -delete
         fi
 
-    - name: 🩹 Apply USB stability patch
-      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
-      run: |
-       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_usb_stability.patch"
-       test -f "$PATCH"
-       git apply --check "$PATCH"
-       git apply "$PATCH"
-
-    - name: 🩹 Apply MTP no-churn patch
-      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
-      run: |
-       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_mtp_no_churn.patch"
-       test -f "$PATCH"
-       git apply --check "$PATCH"
-       git apply "$PATCH"
-
     - name: 🩹 Apply vold metadata no-checkpoint patch
       working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/system/vold
       run: |
