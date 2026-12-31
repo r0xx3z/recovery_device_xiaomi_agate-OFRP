@@ -85,14 +85,6 @@ jobs:
           find "$ROOT" -type f -name '.*' -print -delete
         fi
 
-    - name: 🩹 Apply fastbootd patch
-      run: |
-        cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
-        PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/fastbootd_bcb.patch"
-        test -f "$PATCH"
-        git apply --check "$PATCH"
-        git apply "$PATCH"
-
     - name: 🩹 Apply USB stability patch
       working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
       run: |
