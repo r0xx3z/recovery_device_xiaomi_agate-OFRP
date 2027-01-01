@@ -97,14 +97,6 @@ jobs:
        git apply --check "$PATCH"
        git apply "$PATCH"
 
-    - name: 🩹 Apply MTP no-churn patch
-      working-directory: ${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/bootable/recovery
-      run: |
-       PATCH="${{ github.workspace }}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}/${{ env.DEVICE_PATH }}/patches/recovery_mtp_no_churn.patch"
-       test -f "$PATCH"
-       git apply --check "$PATCH"
-       git apply "$PATCH"
-
     - name: 🛠️ Building OrangeFox
       run: |
         cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ env.MANIFEST_BRANCH }}
