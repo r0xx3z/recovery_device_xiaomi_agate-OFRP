@@ -102,6 +102,11 @@ pat=$(getv ro.build.version.security_patch $SYS_PROPS)
 vpat=$(getv ro.vendor.build.security_patch $VEN_PROPS)
 log "ROM: release='$rel' patch='$pat' vendor_patch='$vpat'"
 
+# Keep the real system release available after foxstart performs its ROM
+# detection. On agate, foxstart may prefer the vendor release (12) and replace
+# ro.build.version.release even though system's release (17) is the KeyMint
+# identity used by the installed ROM.
+setp sys.prepdecrypt.agate.release "$rel"
 setp ro.build.version.release "$rel"
 setp ro.build.version.security_patch "$pat"
 setp ro.vendor.build.security_patch "$vpat"

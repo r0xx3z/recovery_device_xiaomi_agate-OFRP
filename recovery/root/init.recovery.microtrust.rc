@@ -99,9 +99,17 @@ on fs
 
     # Make sure the execute bit survived, even if the ramdisk did not keep it
     chmod 0755 /system/bin/prepdecrypt-agate.sh
+    chmod 0755 /system/bin/agate-keymint-release-guard.sh
     start teei_daemon
 
 service prepdecrypt-agate /system/bin/sh /system/bin/prepdecrypt-agate.sh
+    oneshot
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service agate-keymint-release-guard /system/bin/sh /system/bin/agate-keymint-release-guard.sh
     oneshot
     user root
     group root
@@ -116,6 +124,7 @@ on property:hwservicemanager.ready=true
 
 on property:sys.prepdecrypt.agate.done=1
     start vendor.keymaster-4-1-beanpod
+    start agate-keymint-release-guard
 
 on boot
     # Safety net in case hwservicemanager.ready never fires: if the script
