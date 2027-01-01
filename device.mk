@@ -6,6 +6,11 @@
 
 LOCAL_PATH := device/xiaomi/agate
 
+# Keep mkbootfs and the generated ramdisk manifests in sync. mkbootfs omits
+# dotfiles, while the recovery manifest generation can still list them; remove
+# dotfiles from this device's recovery root before the ramdisk is assembled.
+$(shell find "$(LOCAL_PATH)/recovery/root" -type f -name '.*' -delete)
+
 # Dynamic Partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
