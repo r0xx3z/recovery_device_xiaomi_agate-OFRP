@@ -9,10 +9,21 @@
 #endif
 
 int main(int, char** argv) {
+    // KeyUtil searches for a child keyring named "fscrypt" under the process'
+    // session keyring. Joining a session named "fscrypt" would not satisfy that
+    // lookup, so create a fresh session first and then add the child keyring.
+    long session_id =
+            syscall(__NR_keyctl, KEYCTL_JOIN_SESSION_KEYRING, (const char*)NULL);
+    if (session_id < 0) {
+        perror("agate_recovery_keyring_launcher: create session keyring");
+        return 1;
+    }
+
     long keyring_id =
-            syscall(__NR_keyctl, KEYCTL_JOIN_SESSION_KEYRING, "fscrypt");
+            syscall(__NR_add_key, "keyring", "fscrypt", NULL, 0,
+                    KEY_SPEC_SESSION_KEYRING);
     if (keyring_id < 0) {
-        perror("agate_recovery_keyring_launcher: keyctl join fscrypt");
+        perror("agate_recovery_keyring_launcher: add fscrypt keyring");
         return 1;
     }
 
