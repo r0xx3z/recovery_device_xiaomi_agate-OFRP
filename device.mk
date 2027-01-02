@@ -51,7 +51,7 @@ PRODUCT_PACKAGES += \
     libmtk_bsg.recovery
 
 PRODUCT_PACKAGES += \
-    agate_recovery_keyring_launcher
+    agate_recovery_keyring_launcher.recovery
 
 PRODUCT_PACKAGES_DEBUG += \
     bootctl
