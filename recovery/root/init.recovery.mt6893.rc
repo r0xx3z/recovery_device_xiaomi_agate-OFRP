@@ -2,6 +2,14 @@ import /init.recovery.project.rc
 # /init.recovery.usb.rc is already imported by the generic etc/init.rc
 import /init.recovery.microtrust.rc
 
+# Keep the normal recovery service/socket, but launch recovery through the
+# agate keyring initializer. The init import order loads this device file after
+# the generic init.recovery.service.rc, so this service overrides that entry.
+service recovery /system/bin/agate_recovery_keyring_launcher
+    override
+    socket recovery stream 422 system system
+    seclabel u:r:recovery:s0
+
 on init
     setprop sys.usb.configfs 1
     setprop sys.usb.ffs.aio_compat 1

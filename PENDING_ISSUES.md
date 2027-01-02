@@ -13,7 +13,8 @@
 
 ## Patch validation in progress
 
-- [ ] Build/test the agate release guard with all three remaining patches disabled:
+- [ ] Build/test the agate release guard and recovery-owned fscrypt session keyring
+      launcher with all three remaining patches disabled:
       `vold_metadata_no_checkpoint.patch`, `vold_fscrypt_keyring.patch`, and
       `no_password_hang.patch`.
 - [ ] Verify `ro.build.version.release` ends at the installed system release and

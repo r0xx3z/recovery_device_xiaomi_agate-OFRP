@@ -1,0 +1,5 @@
+cc_binary {
+    name: "agate_recovery_keyring_launcher",
+    srcs: ["agate_recovery_keyring_launcher.c"],
+    recovery_available: true,
+}

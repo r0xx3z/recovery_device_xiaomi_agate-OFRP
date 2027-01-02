@@ -50,6 +50,9 @@ PRODUCT_PACKAGES += \
     android.hardware.boot@1.2-mtkimpl.recovery \
     libmtk_bsg.recovery
 
+PRODUCT_PACKAGES += \
+    agate_recovery_keyring_launcher
+
 PRODUCT_PACKAGES_DEBUG += \
     bootctl
 
